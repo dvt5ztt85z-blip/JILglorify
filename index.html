@@ -117,6 +117,8 @@ nav button.on{color:var(--accent);font-weight:700;background:var(--soft)}
 .hint{text-align:center;color:var(--muted);font-size:.92rem}
 .vtext{font-family:var(--serif);font-size:var(--rfs);line-height:1.6}
 .pscripture{font-family:var(--serif);font-size:var(--rfs);line-height:1.6;border-left:3px solid var(--glow);padding:2px 0 2px 16px;margin:22px 0;opacity:.95}
+.vheart{display:inline-grid;place-items:center;width:30px;height:30px;min-height:30px;padding:0;margin:0 6px 0 0;vertical-align:middle;border-radius:50%;background:transparent;border:1px solid var(--line);color:var(--glow);font-size:.8rem;line-height:1}
+.vheart.on{color:var(--accent);border-color:var(--accent)}
 .vn{font-family:var(--sans);font-size:.7em;color:var(--glow);font-weight:600;margin-right:6px}
 .ptext{font-family:var(--serif);font-size:var(--rfs);line-height:1.6}
 .qtext{font-family:var(--serif);font-size:calc(var(--rfs) * 1.25);line-height:1.5;margin-bottom:16px}
@@ -1612,7 +1614,7 @@ function versePages(verses){
   verses.forEach(v => {
     const t = String(v.text).replace(/\s+/g," ").trim();
     if (cur.length && len + t.length > 260) { pages.push({ t:"verse", verses:cur }); cur = []; len = 0; }
-    cur.push({ n:v.verse, text:t }); len += t.length;
+    cur.push({ n:v.verse, text:t, ref:(v.book_name && v.chapter ? v.book_name + " " + v.chapter + ":" + v.verse : null) }); len += t.length;
   });
   if (cur.length) pages.push({ t:"verse", verses:cur });
   return pages;
@@ -1683,7 +1685,7 @@ function drawReader(){
   if (!el) { el = document.createElement("div"); el.id = "reader"; el.className = "reader"; document.body.appendChild(el); }
   el.style.setProperty("--rfs", FS[fsIdx()]);
   const heading = R.k === "prayer" ? "Prayer" : (R.k === "quote" ? d.quote : d.ref);
-  const canSave = (R.k === "quote" || R.k === "passage") && R.saveRef;
+  const canSave = R.k === "quote" && R.saveRef;
   const isSv = canSave && savedFor(R.saveRef);
   const head = `<div class="rhead"><div class="rl"><button class="rbtn" id="aa" aria-label="Text size">Aa</button>${canSave ? `<button class="rbtn${isSv ? " saved" : ""}" id="rsave" aria-label="${isSv ? "Remove from saved verses" : "Save this verse"}">${isSv ? "♥" : "♡"}</button>` : ""}</div><div class="rtitle">${esc(heading)}</div><button class="rbtn" id="rx" aria-label="Close">✕</button></div>`;
 
@@ -1701,7 +1703,7 @@ function drawReader(){
     let page = "";
     if (p.t === "intro") page = `<div class="intro"><h2 class="ititle">${esc(d.devTitle || d.ref)}</h2><div class="iref">${esc(d.ref)}</div>
       <p>Our theme this week is “${esc(c.theme.name)}.”</p>${d.intro ? `<p>${esc(d.intro)}</p>` : ""}</div>`;
-    else if (p.t === "verse") page = `<div class="vtext">${p.verses.map(v => `<span class="vn">${esc(v.n)}</span>${esc(v.text)}`).join(" ")}</div>`;
+    else if (p.t === "verse") page = `<div class="vtext">${p.verses.map((v,vi) => { const on = v.ref && savedFor(v.ref); return `<span class="vn">${esc(v.n)}</span>${v.ref ? `<button class="vheart${on ? " on" : ""}" data-vi="${vi}" aria-label="${on ? "Remove verse " : "Save verse "}${esc(v.n)}">${on ? "♥" : "♡"}</button>` : ""}${esc(v.text)}`; }).join(" ")}</div>`;
     else if (p.t === "quote") page = `<div class="qtext">${esc(p.text)}</div><div class="qref">${esc(p.ref)} · ${esc(R.version)}</div>`;
     else if (p.t === "text") page = `<div class="ptext">${esc(p.text)}</div>`;
     else if (p.t === "error") page = `<p class="muted" style="text-align:center">Couldn’t load the verse text. Read <b>${esc(p.ref)}</b> in your own Bible.</p>`;
@@ -1716,6 +1718,10 @@ function drawReader(){
     };
   }
   document.getElementById("aa").onclick = cycleFs;
+  el.querySelectorAll(".vheart").forEach(b => b.onclick = async e => {
+    e.stopPropagation(); const v = R.pages[R.i].verses[+b.dataset.vi]; b.disabled = true;
+    await toggleSave(v.ref, v.text); if (S.reader === R) drawReader();
+  });
   const sv = document.getElementById("rsave");
   if (sv) sv.onclick = async () => { sv.disabled = true; await toggleSave(R.saveRef, R.saveText); if (S.reader === R) drawReader(); };
   document.getElementById("rx").onclick = () => { const k = R.k; closeReader(); if (k !== "prayer") S.sub = null; render(); };
